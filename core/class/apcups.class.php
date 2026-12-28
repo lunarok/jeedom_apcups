@@ -49,7 +49,7 @@ class apcups extends eqLogic {
     $return['log'] = 'apcups_dep';
     $cmd = "dpkg -l | grep apcups";
     exec($cmd, $output, $return_var);
-    if ($output[0] != "") {
+    if (isset($output[0]) && $output[0] != "") {
       $return['state'] = 'ok';
     } else {
       $return['state'] = 'nok';
@@ -64,12 +64,16 @@ class apcups extends eqLogic {
     } else {
       $url = 'http://127.0.0.1:' . config::byKey('internalPort') . config::byKey('internalComplement') . '/core/api/jeeApi.php?api=' . config::byKey('api', __CLASS__);
     }
-    passthru('sudo /bin/bash ' . $install_path . '/install.sh ' . $install_path . ' ' . $url . ' > ' . log::getPathToLog('apcups_dep') . ' 2>&1 &');
+    passthru('sudo /bin/bash ' . escapeshellarg($install_path . '/install.sh') . ' ' . escapeshellarg($install_path) . ' ' . escapeshellarg($url) . ' > ' . log::getPathToLog('apcups_dep') . ' 2>&1 &');
   }
 
   public static function cron() {
     foreach (eqLogic::byType('apcups', true) as $apcups) {
-      $apcups->updateCommands();
+      try {
+        $apcups->updateCommands();
+      } catch (Exception $e) {
+        log::add('apcups', 'error', $apcups->getHumanName() . ' : ' . $e->getMessage());
+      }
     }
   }
 
@@ -264,6 +268,7 @@ class apcups extends eqLogic {
 
     # loop for each command and update its infos according to some specific case
     foreach ($this->getCmd('info') as $cmd) {
+      $value = null;
       $key = strtoupper($cmd->getLogicalId());
       log::add('apcups', 'debug', 'Update command ' . $cmd->getLogicalId());
       switch ($cmd->getLogicalId()) {
@@ -278,7 +283,7 @@ class apcups extends eqLogic {
           break;
         case 'outpower':
           log::add('apcups', 'debug', ' => apply outpower case');
-          if (isset($puissance) && isset($informations['LOADPCT'])) {
+          if (is_numeric($puissance) && isset($informations['LOADPCT'])) {
             $value = $puissance * $informations['LOADPCT']['float'] / 100 * 0.66;
           } else {
             $value = 0;
